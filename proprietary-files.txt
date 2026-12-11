@@ -1,5 +1,5 @@
 ## All proprietary files from this list, unless pinned and noted otherwise,
-## are from OnePlus 12R (CPH2585_16.0.5.1302(EX01)).
+## are from OnePlus 12R (CPH2585_17.0.1.200(EX01)).
 
 # ACDB
 odm/etc/acdbdata/FTM/acdb_cal.acdb
@@ -1341,7 +1341,7 @@ odm/etc/nfc/libnfc-mtp-SN220.conf_23861:vendor/etc/libnfc-nxp.conf
 odm/etc/nfc/libnfc-nci.conf_23861:vendor/etc/libnfc-nci.conf
 
 # NFC firmware
-odm/etc/nfc/sn220u.bin_sn220tu_fw_01_01_45:vendor/firmware/sn220u.bin
+odm/etc/nfc/sn220u.bin_sn220tu_fw_01_01_47:vendor/firmware/sn220u.bin
 
 # Secure Element
 odm/etc/vintf/manifest/manifest_secure_element.xml
