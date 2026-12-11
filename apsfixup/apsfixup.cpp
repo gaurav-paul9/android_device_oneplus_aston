@@ -92,17 +92,17 @@
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, TAG, __VA_ARGS__)
 
 // ── libAlgoProcess.so JUMP_SLOTs ───────────────────────────────────────────────────────────
-static const uintptr_t P010_GOT_OFF   = 0x703748;  // APSFormatConverter::p010LSB2MSB
-static const uintptr_t MEMCPY_GOT_OFF = 0x7003f0;  // memcpy@LIBC (hwIPEDoProcessImpl plane copy)
-static const uintptr_t CAMLOCK_GOT_OFF = 0x700ad8; // camApsBufferLockPlanes (plane-layout source)
-static const uintptr_t CAMLOCK_BODY_OFF = 0x1dbdd4;// local impl (drift guard for the JUMP_SLOT)
-static const uintptr_t UNINIT_GOT_OFF = 0x700830;  // android::AlgoInterface::uninit(void*)
-static const uintptr_t MUTEX_DTOR_GOT_OFF   = 0x700720;
-static const uintptr_t MUTEX_LOCK_GOT_OFF   = 0x700728;
-static const uintptr_t MUTEX_UNLOCK_GOT_OFF = 0x700730;
+static const uintptr_t P010_GOT_OFF   = 0x895a70;  // APSFormatConverter::p010LSB2MSB
+static const uintptr_t MEMCPY_GOT_OFF = 0x897ef8;  // memcpy@LIBC (hwIPEDoProcessImpl plane copy)
+static const uintptr_t CAMLOCK_GOT_OFF = 0x8920f0; // camApsBufferLockPlanes (plane-layout source)
+static const uintptr_t CAMLOCK_BODY_OFF = 0x306934;// local impl (drift guard for the JUMP_SLOT)
+static const uintptr_t UNINIT_GOT_OFF = 0x892028;  // android::AlgoInterface::uninit(void*)
+static const uintptr_t MUTEX_DTOR_GOT_OFF   = 0x891f18;
+static const uintptr_t MUTEX_LOCK_GOT_OFF   = 0x891fd0;
+static const uintptr_t MUTEX_UNLOCK_GOT_OFF = 0x891fe0;
 // ── libAlgoInterface.so JUMP_SLOTs ─────────────────────────────────────────────────────────
-static const uintptr_t DLSYM_GOT_OFF  = 0x1c54ea8; // dlsym@LIBC
-static const uintptr_t CAMLOCK_IFACE_GOT_OFF = 0x1c55698; // camApsBufferLockPlanes (UND import,
+static const uintptr_t DLSYM_GOT_OFF  = 0x1d70450; // dlsym@LIBC
+static const uintptr_t CAMLOCK_IFACE_GOT_OFF = 0x1d70c70; // camApsBufferLockPlanes (UND import,
                                                           // resolved into libAlgoProcess.so)
 
 // ── /proc/self/maps helpers ─────────────────────────────────────────────────────────────────
@@ -584,7 +584,7 @@ static void try_install() {
     if ((!g_p010_done || !g_uninit_done) && module_base("libAlgoProcess.so", &base)) {
         void* old = nullptr;
         if (!g_p010_done) {
-            void* expected = (void*)(base + 0x41efec);          // p010LSB2MSB body (drift guard)
+            void* expected = (void*)(base + 0x504808);          // p010LSB2MSB body (drift guard)
             void** slot = (void**)(base + P010_GOT_OFF);
             if (*slot == expected && got_redirect(base + P010_GOT_OFF, (void*)wrap_p010, &old)) {
                 g_real_p010 = (p010_t)old;
