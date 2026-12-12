@@ -109,7 +109,8 @@ $(call inherit-product-if-exists, vendor/oplus/camera/camera-vendor.mk)
 # APS P010 over-walk fix (GOT-interposer loaded into com.oplus.camera via libAlgoProcess.so
 # DT_NEEDED — see device/oneplus/astonc/apsfixup + extract-files.py .add_needed).
 PRODUCT_PACKAGES += \
-    libapsfixup
+    libapsfixup \
+    libshims_hash_memory
 
 # OPLUS Fusion Light Sensor
 $(call inherit-product, vendor/oneplus/fusion/fusion-vendor.mk)

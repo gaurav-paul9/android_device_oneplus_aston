@@ -1,0 +1,14 @@
+cc_library_shared {
+    name: "libshims_hash_memory",
+    srcs: ["hash_memory.cpp"],
+    device_specific: true,
+    compile_multilib: "64",
+    cppflags: [
+        "-std=c++17",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fno-exceptions",
+        "-fno-rtti",
+    ],
+}
