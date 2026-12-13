@@ -91,15 +91,17 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, TAG, __VA_ARGS__)
 
-// ── libAlgoProcess.so JUMP_SLOTs ───────────────────────────────────────────────────────────
-static const uintptr_t P010_GOT_OFF   = 0x895a70;  // APSFormatConverter::p010LSB2MSB
-static const uintptr_t MEMCPY_GOT_OFF = 0x897ef8;  // memcpy@LIBC (hwIPEDoProcessImpl plane copy)
-static const uintptr_t CAMLOCK_GOT_OFF = 0x8920f0; // camApsBufferLockPlanes (plane-layout source)
-static const uintptr_t CAMLOCK_BODY_OFF = 0x306934;// local impl (drift guard for the JUMP_SLOT)
-static const uintptr_t UNINIT_GOT_OFF = 0x892028;  // android::AlgoInterface::uninit(void*)
-static const uintptr_t MUTEX_DTOR_GOT_OFF   = 0x891f18;
-static const uintptr_t MUTEX_LOCK_GOT_OFF   = 0x891fd0;
-static const uintptr_t MUTEX_UNLOCK_GOT_OFF = 0x891fe0;
+// ── libAlgoProcess.so JUMP_SLOTs (verified via llvm-readelf -r on 17.0.1.200) ──────────────
+static const uintptr_t P010_GOT_OFF         = 0x896a70; // APSFormatConverter::p010LSB2MSB
+static const uintptr_t P010_BODY_OFF        = 0x505808; // local impl (drift guard)
+static const uintptr_t MEMCPY_GOT_OFF       = 0x898ef8; // memcpy@LIBC (hwIPEDoProcessImpl plane copy)
+static const uintptr_t CAMLOCK_GOT_OFF      = 0x8930f0; // camApsBufferLockPlanes (plane-layout source)
+static const uintptr_t CAMLOCK_BODY_OFF     = 0x307934; // local impl (drift guard for the JUMP_SLOT)
+static const uintptr_t UNINIT_GOT_OFF       = 0x893028; // android::AlgoInterface::uninit(void*)
+static const uintptr_t UNINIT_BODY_OFF      = 0x42b39c; // local impl (drift guard)
+static const uintptr_t MUTEX_DTOR_GOT_OFF   = 0x892e88; // std::__1::mutex::~mutex()
+static const uintptr_t MUTEX_LOCK_GOT_OFF   = 0x892e90; // std::__1::mutex::lock()
+static const uintptr_t MUTEX_UNLOCK_GOT_OFF = 0x892e98; // std::__1::mutex::unlock()
 // ── libAlgoInterface.so JUMP_SLOTs ─────────────────────────────────────────────────────────
 static const uintptr_t DLSYM_GOT_OFF  = 0x1d70450; // dlsym@LIBC
 static const uintptr_t CAMLOCK_IFACE_GOT_OFF = 0x1d70c70; // camApsBufferLockPlanes (UND import,
@@ -584,7 +586,7 @@ static void try_install() {
     if ((!g_p010_done || !g_uninit_done) && module_base("libAlgoProcess.so", &base)) {
         void* old = nullptr;
         if (!g_p010_done) {
-            void* expected = (void*)(base + 0x504808);          // p010LSB2MSB body (drift guard)
+            void* expected = (void*)(base + P010_BODY_OFF);    // p010LSB2MSB body (drift guard)
             void** slot = (void**)(base + P010_GOT_OFF);
             if (*slot == expected && got_redirect(base + P010_GOT_OFF, (void*)wrap_p010, &old)) {
                 g_real_p010 = (p010_t)old;
@@ -595,10 +597,17 @@ static void try_install() {
                      (void*)(base + P010_GOT_OFF), *slot, expected);
             }
         }
-        if (!g_uninit_done && got_redirect(base + UNINIT_GOT_OFF, (void*)wrap_uninit, &old)) {
-            g_real_uninit = (uninit_t)old;
-            LOGI("hooked AlgoInterface::uninit GOT (real=%p)", old);
-            g_uninit_done = true;
+        if (!g_uninit_done) {
+            void** slot = (void**)(base + UNINIT_GOT_OFF);
+            void* expected = (void*)(base + UNINIT_BODY_OFF);
+            if (*slot == expected && got_redirect(base + UNINIT_GOT_OFF, (void*)wrap_uninit, &old)) {
+                g_real_uninit = (uninit_t)old;
+                LOGI("hooked AlgoInterface::uninit GOT (real=%p)", old);
+                g_uninit_done = true;
+            } else if (*slot != expected) {
+                LOGW("uninit GOT @%p = %p, expected %p (lazy/drift?)",
+                     (void*)(base + UNINIT_GOT_OFF), *slot, expected);
+            }
         }
         if (!g_real_memcpy) {
             // Sanity: only redirect once the BIND_NOW slot is resolved into libc (not a lazy stub).
@@ -623,16 +632,24 @@ static void try_install() {
                      (void*)(base + CAMLOCK_GOT_OFF), *slot, expected);
             }
         }
-        if (!g_real_mutex_lock && got_redirect(base + MUTEX_LOCK_GOT_OFF, (void*)wrap_mutex_lock, &old))
+        if (!g_real_mutex_lock &&
+            addr_in_module((uint64_t)*(void**)(base + MUTEX_LOCK_GOT_OFF), "libc++.so") &&
+            got_redirect(base + MUTEX_LOCK_GOT_OFF, (void*)wrap_mutex_lock, &old))
             g_real_mutex_lock = (mutex_op_t)old;
-        if (!g_real_mutex_unlock && got_redirect(base + MUTEX_UNLOCK_GOT_OFF, (void*)wrap_mutex_unlock, &old))
+        if (!g_real_mutex_unlock &&
+            addr_in_module((uint64_t)*(void**)(base + MUTEX_UNLOCK_GOT_OFF), "libc++.so") &&
+            got_redirect(base + MUTEX_UNLOCK_GOT_OFF, (void*)wrap_mutex_unlock, &old))
             g_real_mutex_unlock = (mutex_op_t)old;
-        if (!g_real_mutex_dtor && got_redirect(base + MUTEX_DTOR_GOT_OFF, (void*)wrap_mutex_dtor, &old))
+        if (!g_real_mutex_dtor &&
+            addr_in_module((uint64_t)*(void**)(base + MUTEX_DTOR_GOT_OFF), "libc++.so") &&
+            got_redirect(base + MUTEX_DTOR_GOT_OFF, (void*)wrap_mutex_dtor, &old))
             g_real_mutex_dtor = (mutex_op_t)old;
     }
     if ((!g_dlsym_done || !g_camlock_iface_done) && module_base("libAlgoInterface.so", &base)) {
         void* old = nullptr;
-        if (!g_dlsym_done && got_redirect(base + DLSYM_GOT_OFF, (void*)wrap_dlsym, &old)) {
+        if (!g_dlsym_done &&
+            addr_in_module((uint64_t)*(void**)(base + DLSYM_GOT_OFF), "libdl.so") &&
+            got_redirect(base + DLSYM_GOT_OFF, (void*)wrap_dlsym, &old)) {
             g_real_dlsym = (dlsym_t)old;
             LOGI("hooked dlsym GOT in libAlgoInterface (real=%p)", old);
             g_dlsym_done = true;
